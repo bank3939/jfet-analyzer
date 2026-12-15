@@ -32,37 +32,47 @@ def cmd_transfer(args: argparse.Namespace) -> int:
         print("\nmatplotlib not installed; skipping plot. Install with: python -m pip install matplotlib")
         return 0
 
-    vgs = [p.vgs_v for p in points]
-    ids = [p.id_ma for p in points]
-    fig, ax = plt.subplots(figsize=(7.5, 4.8))
-    ax.plot(vgs, ids, linewidth=2.0, color="#07766e", label="Shockley curve")
-    ax.scatter(vgs, ids, s=12, color="#07766e", alpha=0.35)
+    # Smooth curve for plotting
+    smooth = transfer_curve(args.idss, args.vp, step_v=0.02)
+    vgs = [p.vgs_v for p in smooth]
+    ids = [p.id_ma for p in smooth]
+
+    fig, ax = plt.subplots(figsize=(8, 5.2))
+    ax.plot(vgs, ids, linewidth=2.4, color="#0b6b63", label="Shockley curve")
 
     # Mark IDSS (VGS=0, ID=IDSS)
     ax.scatter([0], [args.idss], color="#c0392b", zorder=5)
-    ax.annotate(f"IDSS = {args.idss:g} mA", xy=(0, args.idss), xytext=(-1.2, args.idss * 0.88),
-                arrowprops=dict(arrowstyle="->", color="#c0392b"), color="#c0392b")
+    ax.plot([min(vgs), 0], [args.idss, args.idss], color="#c0392b", linestyle="--", linewidth=1, alpha=0.45)
+    ax.plot([0, 0], [0, args.idss], color="#c0392b", linestyle="--", linewidth=1, alpha=0.25)
+    ax.annotate(f"IDSS = {args.idss:g} mA",
+                xy=(0, args.idss), xytext=(-1.6, args.idss * 0.90),
+                arrowprops=dict(arrowstyle="->", color="#c0392b", lw=1.2),
+                color="#c0392b", fontsize=10)
 
     # Mark VP / VGS(off) (VGS=VP, ID=0)
     ax.scatter([args.vp], [0], color="#c0392b", zorder=5)
-    ax.annotate(f"VP = {args.vp:g} V", xy=(args.vp, 0), xytext=(args.vp + 0.4, args.idss * 0.18),
-                arrowprops=dict(arrowstyle="->", color="#c0392b"), color="#c0392b")
+    ax.annotate(f"VP = VGS(off) = {args.vp:g} V",
+                xy=(args.vp, 0), xytext=(args.vp + 0.35, args.idss * 0.18),
+                arrowprops=dict(arrowstyle="->", color="#c0392b", lw=1.2),
+                color="#c0392b", fontsize=10)
 
     # Optional Q-point
     if args.q_vgs is not None and args.q_id is not None:
         ax.scatter([args.q_vgs], [args.q_id], color="#1f4e79", zorder=6)
-        ax.axvline(args.q_vgs, color="#1f4e79", linestyle="--", linewidth=1, alpha=0.5)
-        ax.axhline(args.q_id, color="#1f4e79", linestyle="--", linewidth=1, alpha=0.5)
-        ax.annotate(f"Q-point\nVGSQ={args.q_vgs:g} V\nIDQ={args.q_id:g} mA",
-                    xy=(args.q_vgs, args.q_id), xytext=(args.q_vgs + 0.5, args.q_id + args.idss * 0.12),
-                    arrowprops=dict(arrowstyle="->", color="#1f4e79"), color="#1f4e79")
+        ax.plot([args.q_vgs, args.q_vgs], [0, args.q_id], color="#1f4e79", linestyle="--", linewidth=1, alpha=0.6)
+        ax.plot([min(vgs), args.q_vgs], [args.q_id, args.q_id], color="#1f4e79", linestyle="--", linewidth=1, alpha=0.6)
+        ax.annotate(f"Q-point\nVGSQ = {args.q_vgs:g} V\nIDQ = {args.q_id:g} mA",
+                    xy=(args.q_vgs, args.q_id), xytext=(args.q_vgs + 0.45, args.q_id + args.idss * 0.12),
+                    arrowprops=dict(arrowstyle="->", color="#1f4e79", lw=1.2),
+                    color="#1f4e79", fontsize=10,
+                    bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="#1f4e79", alpha=0.85))
 
     ax.set_title("N-channel JFET Transfer Characteristic")
     ax.set_xlabel("VGS (V)")
     ax.set_ylabel("ID (mA)")
     ax.grid(True, alpha=0.3)
-    ax.set_xlim(min(vgs) - 0.2, max(vgs) + 0.2)
-    ax.set_ylim(bottom=0)
+    ax.set_xlim(min(vgs) - 0.3, max(vgs) + 0.3)
+    ax.set_ylim(bottom=0, top=args.idss * 1.12)
     ax.legend(loc="upper left")
     fig.tight_layout()
 
