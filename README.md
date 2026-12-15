@@ -42,6 +42,9 @@ jfet-analyzer/
 ### 1) Transfer characteristic (generate table + plot)
 ```bash
 python main.py transfer --idss 8 --vp -4 --out outputs/transfer_curve.png
+
+# (optional) mark Q-point on the graph
+python main.py transfer --idss 8 --vp -4 --q-vgs -2 --q-id 2 --out outputs/transfer_curve.png
 ```
 
 ตัวอย่าง output (ย่อ):
