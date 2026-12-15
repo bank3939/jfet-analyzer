@@ -56,13 +56,39 @@ def cmd_transfer(args: argparse.Namespace) -> int:
                 arrowprops=dict(arrowstyle="->", color="#c0392b", lw=1.2),
                 color="#c0392b", fontsize=10)
 
-    # Optional Q-point
-    if args.q_vgs is not None and args.q_id is not None:
-        ax.scatter([args.q_vgs], [args.q_id], color="#1f4e79", zorder=6)
-        ax.plot([args.q_vgs, args.q_vgs], [0, args.q_id], color="#1f4e79", linestyle="--", linewidth=1, alpha=0.6)
-        ax.plot([min(vgs), args.q_vgs], [args.q_id, args.q_id], color="#1f4e79", linestyle="--", linewidth=1, alpha=0.6)
-        ax.annotate(f"Q-point\nVGSQ = {args.q_vgs:g} V\nIDQ = {args.q_id:g} mA",
-                    xy=(args.q_vgs, args.q_id), xytext=(args.q_vgs + 0.45, args.q_id + args.idss * 0.12),
+    # Self-bias load line and intersection (Q-point): ID = -VGS/RS
+    q_vgs, q_id = args.q_vgs, args.q_id
+    if args.rs is not None and args.rs > 0:
+        # load line: from VGS=0,ID=0 to VGS=VP,ID=-VP/RS
+        load_vgs = [args.vp, 0.0]
+        load_id = [-args.vp / args.rs, 0.0]  # ID = -VGS/RS
+        ax.plot(load_vgs, load_id, color="#8e44ad", linewidth=1.8, linestyle="-.", label=f"Load line (RS={args.rs:g} kΩ)")
+
+        # compute intersection if not provided
+        if q_vgs is None or q_id is None:
+            lo, hi = args.vp, 0.0
+            def g(x):
+                return x + args.rs * args.idss * (1 - x / args.vp) ** 2
+            g_lo = g(lo)
+            for _ in range(200):
+                mid = (lo + hi) / 2
+                g_mid = g(mid)
+                if abs(g_mid) < 1e-9 or (hi - lo) / 2 < 1e-9:
+                    break
+                if g_lo * g_mid < 0:
+                    hi = mid
+                else:
+                    lo, g_lo = mid, g_mid
+            q_vgs = (lo + hi) / 2
+            q_id = args.idss * (1 - q_vgs / args.vp) ** 2
+
+    # Optional/derived Q-point (intersection)
+    if q_vgs is not None and q_id is not None:
+        ax.scatter([q_vgs], [q_id], color="#1f4e79", zorder=6)
+        ax.plot([q_vgs, q_vgs], [0, q_id], color="#1f4e79", linestyle="--", linewidth=1, alpha=0.6)
+        ax.plot([min(vgs), q_vgs], [q_id, q_id], color="#1f4e79", linestyle="--", linewidth=1, alpha=0.6)
+        ax.annotate(f"Q-point (intersection)\nVGSQ = {q_vgs:.3g} V\nIDQ = {q_id:.3g} mA",
+                    xy=(q_vgs, q_id), xytext=(q_vgs + 0.45, q_id + args.idss * 0.10),
                     arrowprops=dict(arrowstyle="->", color="#1f4e79", lw=1.2),
                     color="#1f4e79", fontsize=10,
                     bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="#1f4e79", alpha=0.85))
@@ -120,6 +146,7 @@ def build_parser() -> argparse.ArgumentParser:
     t.add_argument("--vp", type=float, required=True, help="VP = VGS(off) in V (negative)")
     t.add_argument("--step", type=float, default=0.1, help="VGS step in V (default 0.1)")
     t.add_argument("--out", default="outputs/transfer_curve.png", help="Output plot path")
+    t.add_argument("--rs", type=float, default=None, help="Optional RS (kOhm) to draw self-bias load line")
     t.add_argument("--q-vgs", type=float, default=None, help="Optional Q-point VGS (V) to mark")
     t.add_argument("--q-id", type=float, default=None, help="Optional Q-point ID (mA) to mark")
     t.set_defaults(func=cmd_transfer)
