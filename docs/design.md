@@ -52,37 +52,15 @@ Design reviewed and approved by me.
 
 ## 7) Architecture / Data Flow
 
-```text
-+-------------------+      +--------------------+      +-------------------------+
-| User Inputs (CLI) | ---> | Validate Inputs    | ---> | Transfer Model          |
-| IDSS,VP,VGS sweep |      | units/ranges/signs |      | ID = IDSS*(1-VGS/VP)^2  |
-| VDD,RD,RS         |      |                    |      | sweep VP..0 (loop)      |
-+-------------------+      +--------------------+      +-----------+-------------+
-                                         |                          |
-                                         |                          v
-                                         |              +-------------------------+
-                                         |              | Results: table + plot   |
-                                         |              | outputs/transfer_curve   |
-                                         |              +-------------------------+
-                                         |
-                                         +-----------> +-------------------------+
-                                                       | Self-Bias Solver        |
-                                                       | bisection on VGS in     |
-                                                       | [VP,0], compute VDS     |
-                                                       | check saturation        |
-                                                       +-----------+-------------+
-                                                                   |
-                                                                   v
-                                                       +-------------------------+
-                                                       | Results + Warning       |
-                                                       | IDQ,VGSQ,VDSQ,status    |
-                                                       +-----------+-------------+
-                                                                   |
-                                                                   v
-                                                       +-------------------------+
-                                                       | Student Verify          |
-                                                       | hand calc + cases       |
-                                                       +-------------------------+
+```mermaid
+flowchart LR
+    A[User Inputs CLI<br/>IDSS, VP, VGS sweep<br/>VDD, RD, RS] --> B[Validate Inputs<br/>units / ranges / signs]
+    B --> C[Transfer Model<br/>ID = IDSS*(1-VGS/VP)^2<br/>sweep VP..0 loop]
+    B --> D[Self-Bias Solver<br/>bisection on VGS in VP..0<br/>compute VDS, check saturation]
+    C --> E[Results: table + plot<br/>outputs/transfer_curve.png]
+    D --> F[Results + Warning<br/>IDQ, VGSQ, VDSQ, status]
+    E --> G[Student Verify<br/>hand calc + cases]
+    F --> G
 ```
 
 **Module responsibilities:**
