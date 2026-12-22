@@ -113,6 +113,7 @@ function renderControls(){
 
 function loadCase(code){
   if(!code) return;
+  $('case').value = code;
   const p = Object.assign({}, PRESETS[code]);
   state.device = p.device; state.bias = p.bias;
   delete p.device; delete p.bias;
