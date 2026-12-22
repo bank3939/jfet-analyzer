@@ -105,7 +105,7 @@ function renderControls(){
     inp.value = state.params[key] !== undefined ? state.params[key] : FIELDS[key].def;
     inp.addEventListener('input', () => {
       state.params[key] = inp.value;
-      $('case').value = '';
+      // คงชื่อ Reference Case ไว้แม้ปรับค่าพารามิเตอร์ (ผลคำนวณยังอ้างอิง Input ปัจจุบันเสมอ)
       analyze();
     });
     box.appendChild(lbl); box.appendChild(inp);
