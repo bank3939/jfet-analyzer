@@ -74,14 +74,29 @@
 | EE07 | VT = 2 V (เดิม) | 4.0000 | 4.0000 | 7.0000 | — |
 | EE07 | VT = 2.5 V | 2.2500 | 4.0000 | 10.5000 | `VT` เพิ่ม → ID ลด, VDS เพิ่ม |
 
+### ตัวอย่าง sensitivity ครบทุกกลุ่มพารามิเตอร์ (ผ่าน `/api/analyze` ทุกแถว Q กราฟตรงกับผลคำนวณ)
+
+| กรณี | เปลี่ยนค่า | IDQ (mA) | VGSQ (V) | VDSQ (V) | Status | ความหมายทางวงจร |
+|---|---|---:|---:|---:|---|---|
+| EE02 | VDD = 9 / 12 / 15 V | 2.0000 | −2.0000 | 3 / 6 / 9 | valid | Self-Bias ไม่เปลี่ยน ID/VGS (อิสระจาก VDD) แต่ VDS เพิ่มตาม VDD จนถึงขีดจำกัด Region |
+| EE02 | IDSS = 6 / 8 / 10 mA | 1.8057 / 2.0000 / 2.1467 | −1.8057 / −2 / −2.1467 | 9.5830 / 9 / 8.5599 | valid | IDSS เพิ่ม → จุดตัด Shockley เลื่อนขึ้น ID เพิ่ม |
+| EE02 | VP = −3 / −4 / −5 V | 1.6412 / 2.0000 / 2.3120 | −1.6412 / −2 / −2.3120 | 10.0764 / 9 / 8.0639 | valid | `|VP|` เพิ่ม → เปลี่ยนความโค้ง Shockley → ID เพิ่ม |
+| EE01 | VG = −3 / −2 / −1 V | 0.5000 / 2.0000 / 4.5000 | −3 / −2 / −1 | 14 / 11 / 6 | valid | Fixed Bias เส้นตั้งเลื่อนตาม VG; VG ลบน้อยลง → ID เพิ่ม, VDS ลด |
+| EE03 | R2 = 50 / 100 / 200 kΩ | 3.1548 / 4.1270 / 5.6411 | −1.4881 / −1.1270 / −0.6411 | 8.6904 / 6.7460 / 3.7178 | valid | R2 เพิ่ม → VG สูงขึ้น → ID เพิ่ม, VGS ลบน้อยลง |
+| EE07 | K = 0.5 / 1 / 2 mA/V² | 2.0000 / 4.0000 / 8.0000 | 4 / 4 / 4 | 11 / 7 / −1 | valid / valid / **model_not_applicable** | K เพิ่ม → ID เพิ่มตาม `(VGS−VT)²`; ที่ K=2 ทำให้ `VDS=−1 V` → ปฏิเสธ Q |
+| EE08 | R1 = 100 / 200 / 400 kΩ | 4.8020 / 2.0000 / 0.3431 | 5.0990 / 4 / 2.8284 | 2.9951 / 10 / 14.1421 | **model_not_applicable** / valid / valid | R1 น้อยเกิน → VG สูง → ID สูงจน `VDS < VGS−VT` |
+| EE09 | RD = 1 / 2 / 3 kΩ | 7.2984 / 4.0000 / 2.7778 | 4.7016 / 4 / 3.6667 | 4.7016 / 4 / 3.6667 | valid | Feedback `VGS=VDD−ID·RD`; RD เพิ่ม → ID ลด, VGS/VDS ลด |
+
 ## 5) Model Limits & Warning (ER-02)
 
 | กรณี | Input | Status | เหตุผลทางวงจร |
 |---|---|---|---|
 | EE02 VDD ต่ำ | VDD=6 (อื่นเหมือน EE02) | `model_not_applicable`, valid=False | root Shockley ให้ `VDS≈0 V < VGS−VP=2 V` → อยู่นอก Saturation ต้องใช้โมเดล Other Region จึงไม่ยืนยัน Q |
-| EE07 VG ต่ำกว่า VT | VG=1.5 V | `cutoff`, valid=True | `VGS=1.5 V ≤ VT=2 V` → `ID≈0`, `VDS=VDD` |
+| EE07 VDD ต่ำ | VDD=6 (อื่นเหมือน EE07) | `model_not_applicable`, valid=False | `VDS < VGS−VT` หรือ `VDS≤0` → อยู่นอกแบบจำลอง Saturation |
+| EE07 / JFET / d-MOSFET Cutoff | `VG=1.5<VT` / `VG=−4=VP` / `VG=−4=VP` | `cutoff`, valid=True | `VGS≤VT` หรือ `VGS≤VP` → `ID≈0`, `VDS=VDD` (รายงาน Cutoff ไม่ใช้ Shockley ต่อ) |
 | JFET VG บวก | VG=+2 V, Fixed | `invalid_input`, valid=False | อยู่นอกข้อจำกัด Gate reverse-bias ของ N-JFET ใน Lab นี้ |
-| วงจรไม่เหมาะสม | JFET + Feedback | `invalid_input`, valid=False | Drain-to-Gate Feedback เป็นวิธีของ e-MOSFET ตามขอบเขตที่เรียน |
+| Input ผิดช่วง | `VP≥0`, `IDSS≤0`, `VT≤0`, `K≤0`, `VDD≤0`, Self-bias `RS=0`, Divider `R1/R2=0` | `invalid_input`, valid=False | ตรวจ `validate_inputs()` ปฏิเสธก่อนคำนวณ พร้อมข้อความ error ชัดเจน |
+| วงจรไม่เหมาะสม | JFET + Feedback, e-MOSFET + Self-Bias | `invalid_input`, valid=False | ไม่อยู่ในตาราง Device–Bias ที่เรียนใน Lab นี้ |
 
 ## 6) บทบาทของ RG และการอ่าน Schematic
 - **RG ในแบบจำลอง DC อุดมคติ:** เพราะ gate current `IG ≈ 0` แรงดันตกคร่อม `RG` เท่ากับ `IG·RG ≈ 0 V` ดังนั้นค่า `RG` **ไม่เปลี่ยน** `VG`, `VGS` หรือ Q-point ในแบบจำลอง DC นี้ (จึงไม่ได้ใส่ `RG` เป็น Input ที่ต้องปรับ); หน้าที่จริงของ `RG` คือกำหนด input resistance และเป็นเส้นทางเบียส์เกตในวงจรจริง เช่น ป้องกัน gate ลอย และมีผลต่อเสถียรภาพ/สัญญาณ AC
