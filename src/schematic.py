@@ -11,10 +11,15 @@ ACTIVE = "#07766e"
 INK = "#17344b"
 
 
+def _res_label(label: str, value: float | None = None) -> str:
+    """Resistor label with value in kOhm (units: V, kOhm, mA)."""
+    return f"{label} = {value:g} kΩ" if value is not None else label
+
+
 def _resistor_v(x: float, y1: float, y2: float, label: str, value: float | None = None) -> str:
     mid = (y1 + y2) / 2
     body_top, body_bot = mid - 20, mid + 20
-    txt = f"{label}" + (f" = {value:g}" if value is not None else "")
+    txt = _res_label(label, value)
     return (
         f'<path d="M{x} {y1}V{body_top}" stroke="{WIRE}" stroke-width="2.2" fill="none"/>'
         f'<rect x="{x-10}" y="{body_top}" width="20" height="{body_bot-body_top}" fill="#fff" stroke="{WIRE}" stroke-width="2.2"/>'
@@ -26,7 +31,7 @@ def _resistor_v(x: float, y1: float, y2: float, label: str, value: float | None 
 def _resistor_h(x1: float, x2: float, y: float, label: str, value: float | None = None) -> str:
     mid = (x1 + x2) / 2
     l, r = mid - 20, mid + 20
-    txt = f"{label}" + (f" = {value:g}" if value is not None else "")
+    txt = _res_label(label, value)
     return (
         f'<path d="M{x1} {y}H{l}" stroke="{WIRE}" stroke-width="2.2" fill="none"/>'
         f'<rect x="{l}" y="{y-10}" width="{r-l}" height="20" fill="#fff" stroke="{WIRE}" stroke-width="2.2"/>'
@@ -86,7 +91,7 @@ def build_schematic(device: str, bias: str, params: dict) -> str:
         # VDD terminal and RD
         f'<circle cx="{x}" cy="52" r="4" fill="{WIRE}"/>',
         f'<text x="{x}" y="42" fill="{INK}" font-size="14" font-weight="700" text-anchor="middle">+VDD = {vdd:g} V</text>',
-        _resistor_v(x, 56, d_y, "RD", rd if rd > 0 else None),
+        _resistor_v(x, 56, d_y, "RD", rd),
         _fet_symbol(device, x, d_y, s_y, g_x),
     ]
 
