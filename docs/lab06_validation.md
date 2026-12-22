@@ -33,6 +33,15 @@
 - `VDS = 15 − 12.5·0.5 = 8.75 V`, ตรวจ `8.75 ≥ 1−(−4)=5 V` ผ่าน
 - ตรงกับโปรแกรม: `IDQ=12.5000, VGSQ=1.0000, VDSQ=8.7500`
 
+### d-MOSFET Fixed Bias: กรณี VGS ลบ / ศูนย์ / บวก (EE04)
+เปลี่ยนเฉพาะ `VG` จากชุด EE04 (`VDD=15, RD=0.5, RS=0, IDSS=8, VP=−4`) ใช้ Shockley ได้ทั้งสามกรณี:
+
+| VG = VGS (V) | การคำนวณ ID | IDQ (mA) | VDSQ (V) | ตรวจ VDS ≥ VGS−VP |
+|---:|---|---:|---:|---|
+| −2 | `8(1 − (−2)/(−4))² = 2` | 2.0000 | 14.0000 | `14 ≥ 2` ผ่าน |
+| 0 (Zero-Bias) | `8(1 − 0)² = 8` | 8.0000 | 11.0000 | `11 ≥ 4` ผ่าน |
+| +1 (EE04) | `8(1 − 1/(−4))² = 12.5` | 12.5000 | 8.7500 | `8.75 ≥ 5` ผ่าน |
+
 ### e-MOSFET — EE09 (Drain-to-Gate Feedback)
 - `IG≈0 → VG≈VD`; RS=0 → `VGS = VD = 12 − 2·ID`
 - Square-law: `ID = K(VGS−VT)² = (12−2ID−2)² = (10−2ID)²`
@@ -61,6 +70,9 @@
 | EE07 | VG = 4 V (เดิม) | 4.0000 | 4.0000 | 7.0000 | — |
 | EE07 | VG = 2.5 V | 0.2500 | 2.5000 | 14.5000 | VG ลด → ID ลดตาม (VGS−VT)² |
 | EE07 | VG = 1.5 V | 0.0000 | 1.5000 | 15.0000 | `VGS ≤ VT` → **Cutoff** |
+| EE07 | VT = 1.5 V (อื่นเหมือนเดิม, VG=4) | 6.2500 | 4.0000 | 2.5000 | `VT` ลด → `(VGS−VT)²` เพิ่ม → ID เพิ่ม, VDS ลด (`2.5 ≥ 4−1.5=2.5` ผ่านพอดี) |
+| EE07 | VT = 2 V (เดิม) | 4.0000 | 4.0000 | 7.0000 | — |
+| EE07 | VT = 2.5 V | 2.2500 | 4.0000 | 10.5000 | `VT` เพิ่ม → ID ลด, VDS เพิ่ม |
 
 ## 5) Model Limits & Warning (ER-02)
 
@@ -71,7 +83,27 @@
 | JFET VG บวก | VG=+2 V, Fixed | `invalid_input`, valid=False | อยู่นอกข้อจำกัด Gate reverse-bias ของ N-JFET ใน Lab นี้ |
 | วงจรไม่เหมาะสม | JFET + Feedback | `invalid_input`, valid=False | Drain-to-Gate Feedback เป็นวิธีของ e-MOSFET ตามขอบเขตที่เรียน |
 
-## 6) วิธีเปิดและตรวจซ้ำ
+## 6) บทบาทของ RG และการอ่าน Schematic
+- **RG ในแบบจำลอง DC อุดมคติ:** เพราะ gate current `IG ≈ 0` แรงดันตกคร่อม `RG` เท่ากับ `IG·RG ≈ 0 V` ดังนั้นค่า `RG` **ไม่เปลี่ยน** `VG`, `VGS` หรือ Q-point ในแบบจำลอง DC นี้ (จึงไม่ได้ใส่ `RG` เป็น Input ที่ต้องปรับ); หน้าที่จริงของ `RG` คือกำหนด input resistance และเป็นเส้นทางเบียส์เกตในวงจรจริง เช่น ป้องกัน gate ลอย และมีผลต่อเสถียรภาพ/สัญญาณ AC
+- **สัญลักษณ์ใน Schematic:** JFET มีลูกศรเกตชี้เข้าช่องนำ (N-channel) และเกตแตะช่องนำโดยตรง ส่วน d-/e-MOSFET มีช่องว่างออกไซด์ระหว่างเกตกับช่องนำและ **ไม่มีลูกศรที่เกต** (IG≈0): d-MOSFET แสดงช่องนำเส้นทึบ, e-MOSFET แสดงช่องนำขาดเป็นช่วงพร้อมเส้นช่องนำเหนี่ยวนำแบบเส้นประ
+
+## 7) คำตอบสรุปการเรียนรู้ (Lab 06)
+1. **จุดตัด Transfer Characteristic กับ Bias Line ให้ผลทางวิศวกรรมอะไร?**  
+   คือจุดที่สมการของอุปกรณ์ (`ID = IDSS(1−VGS/VP)²` หรือ `ID = K(VGS−VT)²`) สอดคล้องกับสมการวงจรไบอัส (`VGS = Vbias0 − ID·Reff`) พร้อมกัน จึงเป็นคำตอบเดียวที่เป็นไปได้ของ `VGSQ, IDQ` ( physical root ) แล้วนำไปหา `VDSQ = VDD − IDQ(RD+RS)` และตรวจ Region ต่อ
+
+2. **เหตุใด e-MOSFET ต้องพิจารณา VT และวงจร Gate Bias ต่างจาก JFET?**  
+   JFET/d-MOSFET เป็นอุปกรณ์ depletion ที่นำกระแสที่ `VGS=0` และใช้ `VP=VGS(off)<0` ในสมการ Shockley ส่วน e-MOSFET ต้องมี `VGS > VT > 0` ก่อนจึงเหนี่ยวนำช่องนำ แล้วใช้ square-law `ID=K(VGS−VT)²` และเมื่อ `VGS ≤ VT` ต้องรายงาน **Cutoff** ไม่ใช้ Shockley แทน ดังนั้น Gate Bias ของ e-MOSFET ต้องทำให้ `VG` สูงพอ (เช่น Divider หรือ Drain-to-Gate Feedback) มากกว่า `VT`
+
+3. **การเปลี่ยน RS ส่งผลต่อเส้น Bias และ Q อย่างไร?**  
+   เส้น Bias ในรูป `ID = (Vbias0 − VGS)/RS` มีความชัน `dID/dVGS = −1/RS` เมื่อ `RS` เพิ่ม ขนาดความชัน `1/RS` ลดลง (เส้น Bias ราบลงบนแกน `VGS–ID`) ทำให้จุดตัดเลื่อนไปทาง `IDQ` ลดลง, `VGSQ` ลบมากขึ้น (Self/Divider) และ `VDSQ = VDD − IDQ(RD+RS)` เพิ่มขึ้น; ตรงกับตาราง Sensitivity EE02 (`RS=0.5 → 1 → 2 kΩ` ได้ `IDQ=3.0557 → 2.0000 → 1.2192 mA`)
+
+4. **Feedback Bias และ Self-Bias ต่างกันอย่างไรในการกำหนด VGS?**  
+   Self-Bias ใช้ `VG ≈ 0` through `RG` ลงกราวด์ แล้ว `VGS = −ID·RS` (VGS เป็นลบเสมอ เหมาะกับ JFET/d-MOSFET) ส่วน Drain-to-Gate Feedback ต่อ Gate ผ่าน `RG` ไปที่ Drain (`IG≈0 → VG≈VD`) จึงได้ `VGS = VDD − ID(RD+RS)` ซึ่งเป็นลูปป้อนกลับจากกระแส Drain ทำให้ `VGS` บวกและสัมพันธ์กับ `ID` โดยตรง เหมาะกับ e-MOSFET ที่ต้องการ `VGS > VT`
+
+5. **เพราะเหตุใดผล Q จากสมการเดียวอาจไม่ใช่ Q ที่ใช้งานได้จริง?**  
+   สมการอุปกรณ์เป็นแบบจำลองเฉพาะบริเวณ (Saturation/Pinch-off) เท่านั้น รากทางคณิตศาสตร์อาจอยู่นอกช่วงฟิสิกส์ (`VP ≤ VGS ≤ 0` หรือ `VGS > VT`) หรือให้ `VDS` ไม่ผ่าน `VDS ≥ VGS−VP` / `VDS ≥ VGS−VT` / `VDS ≤ 0` เช่น EE02 ที่ `VDD=6 V` แม้แก้ Shockley+KVL ได้ `ID=2 mA, VGS=−2 V` แต่ `VDS=0 V < 2 V` จึงต้องแจ้ง `model_not_applicable` และไม่ยืนยัน Q นี้ (ต้องใช้โมเดล Other Region) รวมถึงกรณี `VGS ≤ VP` หรือ `VGS ≤ VT` ที่เป็น Cutoff
+
+## 8) วิธีเปิดและตรวจซ้ำ
 ```bash
 cd C:\Users\B6821241\Desktop\jfet-analyzer
 python -m pip install flask
@@ -79,4 +111,4 @@ python app.py
 # เปิด http://127.0.0.1:5000 เลือก EE01–EE09 หรือปรับพารามิเตอร์ได้ทันที
 ```
 
-คำอธิบายทางวิศวกรรมเพิ่มเติมอยู่ใน `docs/design.md` และคำตอบLab 5 ใน `docs/validation.md`
+คำอธิบายทางวิศวกรรมเพิ่มเติมอยู่ใน `docs/design.md`, คำตอบ Lab 5 ใน `docs/validation.md`, กราฟ CLI `outputs/transfer_curve.png` และภาพหลักฐานการใช้งาน Web UI กรณี EE02 ที่ `outputs/lab06_web_ui_ee02.jpeg`

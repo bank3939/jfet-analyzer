@@ -37,7 +37,8 @@ jfet-analyzer/
 │   ├── validation.md    # Lab 05 manual reference + observed test cases
 │   └── lab06_validation.md  # Lab 06 coverage, equations, graphs, sensitivity, limits
 └── outputs/
-    └── transfer_curve.png
+    ├── transfer_curve.png           # Lab 05 CLI plot (Shockley + Q + load line)
+    └── lab06_web_ui_ee02.jpeg       # Lab 06 Web UI evidence (EE02)
 ```
 
 ## Lab 06 — Web UI (เปิดระบบ)

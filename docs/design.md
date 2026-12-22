@@ -32,7 +32,7 @@ Design reviewed and approved by me.
 ## 5) Out of Scope
 - AC small-signal analysis, frequency response
 - MOSFET/BJT models
-- Web UI/Flask, ngspice integration, Playwright/MCP
+- Web UI/Flask, ngspice integration, Playwright/MCP (ขอบเขต Lab 05 เท่านั้น; Lab 06 ต่อยอดเป็น Flask Web UI ใน repo เดียวกัน)
 - Automated unit test framework (ใช้การรันจริง + validation table ในคาบนี้)
 
 ## 6) Input / Output Contract

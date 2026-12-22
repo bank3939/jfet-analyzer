@@ -66,7 +66,7 @@ def _fet_symbol(device: str, x: float = 430, d_y: float = 145, s_y: float = 255,
             for a, b in ((d_y, d_y + 28), (mid - 14, mid + 14), (s_y - 28, s_y)):
                 parts.append(f'<path d="M{x} {a}V{b}" stroke="{WIRE}" stroke-width="3" fill="none"/>')
             parts.append(f'<path d="M{x-8} {d_y+28}V{s_y-28}" stroke="{ACTIVE}" stroke-width="2" stroke-dasharray="5 5"/>')
-        parts.append(f'<path d="M{x-24} {mid-6}L{x-9} {mid}L{x-24} {mid+6}Z" fill="{WIRE}"/>')
+        # MOSFET gate is insulated by oxide: no gate arrow (unlike JFET)
     parts.append(f'<text x="{x+14}" y="{d_y+10}" fill="{INK}" font-size="14" font-weight="700">D</text>')
     parts.append(f'<text x="{x+14}" y="{s_y+4}" fill="{INK}" font-size="14" font-weight="700">S</text>')
     parts.append(f'<text x="{g_x-18}" y="{mid-8}" fill="{INK}" font-size="14" font-weight="700">G</text>')
