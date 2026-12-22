@@ -1,0 +1,25 @@
+:root{--paper:#f3f7fa;--ink:#17344b;--navy:#103658;--teal:#07766e;--line:#cedde7;--muted:#486275;--warm:#a65a2c}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.6 "Noto Sans Thai",Tahoma,Arial,sans-serif}
+header{background:var(--navy);color:#fff;border-bottom:5px solid #27ac9c;padding:22px 0}
+.shell{max-width:1200px;margin:auto;padding:0 20px}
+header h1{margin:0;font-size:1.75rem}header p{margin:6px 0 0;color:#d3efec;font-size:.92rem}
+.grid{display:grid;grid-template-columns:330px minmax(0,1fr);gap:18px;margin:18px 0 30px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:16px}
+.card h2{font-size:1.05rem;margin:0 0 12px;color:var(--navy)}
+label{display:block;font-size:.85rem;font-weight:700;margin:10px 0 4px;color:var(--navy)}
+select,input[type=number]{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:6px;font:inherit;background:#fbfdff}
+.param{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
+.param label{margin:6px 0 3px}
+.hint{font-size:.8rem;color:var(--muted)}
+.banner{padding:11px 14px;border-radius:7px;margin:10px 0;font-weight:700}
+.banner.ok{background:#eaf6f2;border-left:4px solid var(--teal);color:#0b574f}
+.banner.warn{background:#fff4ea;border-left:4px solid var(--warm);color:#74421e}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:left}
+th{background:#eaf2f8;color:var(--navy)}
+.eq{background:#f6fafc;border:1px solid #dce7ee;border-radius:6px;padding:9px 12px;margin:6px 0;font-family:Consolas,monospace;font-size:.88rem;overflow-wrap:anywhere}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.chart-box{border:1px solid var(--line);border-radius:8px;background:#f7fafc;padding:8px}
+.chart-title{font-weight:700;color:var(--navy);font-size:.92rem;margin:2px 4px 6px}
+.schematic{border:1px solid var(--line);border-radius:8px;overflow:hidden}
+@media(max-width:900px){.grid{grid-template-columns:1fr}.charts{grid-template-columns:1fr}}

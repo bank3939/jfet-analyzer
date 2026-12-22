@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 06 · FET Bias &amp; Q-Point Analyzer</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header><div class="shell">
+  <h1>FET Bias &amp; Q-Point Analyzer <small style="font-size:.55em;font-weight:500">Lab 06 · N-channel DC</small></h1>
+  <p>JFET · d-MOSFET · e-MOSFET — Fixed / Self / Voltage-Divider / Drain-Feedback · หน่วย V, kΩ, mA, K(mA/V²)</p>
+</div></header>
+<div class="shell grid">
+  <aside>
+    <div class="card">
+      <h2>เลือกวงจร / พารามิเตอร์</h2>
+      <label for="case">Reference Case (EE01–EE09)</label>
+      <select id="case">
+        <option value="">— Custom —</option>
+        {% for code, p in presets.items() %}
+        <option value="{{ code }}">{{ code }} · {{ devices[p.device] }} · {{ bias_methods[p.bias] }}</option>
+        {% endfor %}
+      </select>
+      <label for="device">ชนิด FET</label>
+      <select id="device">
+        {% for code, name in devices.items() %}<option value="{{ code }}">{{ name }}</option>{% endfor %}
+      </select>
+      <label for="bias">รูปแบบไบอัส</label>
+      <select id="bias"></select>
+      <div id="params" class="param"></div>
+      <p class="hint">การเปลี่ยนค่าใด ๆ จะคำนวณ Q-point และกราฟใหม่ทันทีจาก Input ปัจจุบัน</p>
+    </div>
+  </aside>
+  <main>
+    <div class="card">
+      <h2>ผลการวิเคราะห์ DC Q-Point</h2>
+      <div id="banner" class="banner ok">กำลังคำนวณ...</div>
+      <table>
+        <tbody id="result-table"></tbody>
+      </table>
+      <h2 style="margin-top:16px">สมการที่ใช้ / ตรวจ Region</h2>
+      <div id="equations"></div>
+    </div>
+    <div class="card">
+      <h2>วงจรไบอัส (Schematic)</h2>
+      <div id="schematic" class="schematic"></div>
+    </div>
+    <div class="card">
+      <h2>กราฟวิศวกรรม</h2>
+      <div class="charts">
+        <div class="chart-box"><div class="chart-title">A · Transfer Characteristic × Bias Line (จุดตัด = Q)</div><div id="chart-transfer"></div></div>
+        <div class="chart-box"><div class="chart-title">B · DC Drain Load Line + Q</div><div id="chart-load"></div></div>
+      </div>
+    </div>
+  </main>
+</div>
+<script>
+const DEVICES = {{ devices|tojson }};
+const BIAS = {{ bias_methods|tojson }};
+const ALLOWED = {{ allowed_bias|tojson }};
+const PRESETS = {{ presets|tojson }};
+const FIELDS = {
+  VDD:  {label:'VDD (V)', def:15},
+  RD:   {label:'RD (kΩ)', def:2},
+  RS:   {label:'RS (kΩ)', def:1},
+  VG:   {label:'VG / Gate Bias (V)', def:0},
+  R1:   {label:'R1 (kΩ)', def:400},
+  R2:   {label:'R2 (kΩ)', def:100},
+  IDSS: {label:'IDSS (mA)', def:8},
+  VP:   {label:'VP = VGS(off) (V, <0)', def:-4},
+  VT:   {label:'VT (V)', def:2},
+  K:    {label:'K (mA/V²)', def:1}
+};
+let state = {device:'jfet', bias:'self', params:Object.assign({}, PRESETS['EE02'])};
+delete state.params.device; delete state.params.bias;
+
+const $ = id => document.getElementById(id);
+
+function activeFields(){
+  let f = ['VDD','RD','RS'];
+  if(state.bias==='fixed') f.push('VG');
+  if(state.bias==='divider') f.push('R1','R2');
+  if(state.device==='emosfet') f.push('VT','K');
+  else f.push('IDSS','VP');
+  return f;
+}
+
+function renderControls(){
+  const biasSel = $('bias');
+  biasSel.innerHTML = '';
+  ALLOWED[state.device].forEach(b => {
+    const o = document.createElement('option');
+    o.value = b; o.textContent = BIAS[b]; biasSel.appendChild(o);
+  });
+  biasSel.value = state.bias;
+  $('device').value = state.device;
+  const box = $('params'); box.innerHTML = '';
+  activeFields().forEach(key => {
+    const lbl = document.createElement('label');
+    lbl.textContent = FIELDS[key].label;
+    const inp = document.createElement('input');
+    inp.type = 'number'; inp.step = 'any'; inp.id = 'p_' + key;
+    inp.value = state.params[key] !== undefined ? state.params[key] : FIELDS[key].def;
+    inp.addEventListener('input', () => {
+      state.params[key] = inp.value;
+      $('case').value = '';
+      analyze();
+    });
+    box.appendChild(lbl); box.appendChild(inp);
+  });
+}
+
+function loadCase(code){
+  if(!code) return;
+  const p = Object.assign({}, PRESETS[code]);
+  state.device = p.device; state.bias = p.bias;
+  delete p.device; delete p.bias;
+  state.params = p;
+  renderControls(); analyze();
+}
+
+function fmt(x, unit){ return (typeof x === 'number' ? String(Number(x.toFixed(4))) : '—') + ' ' + unit; }
+
+function svgAxes(w,h,pad,xLabel,yLabel,xMin,xMax,yMin,yMax){
+  const X = v => pad.l + (v - xMin)/(xMax - xMin || 1) * (w - pad.l - pad.r);
+  const Y = v => h - pad.b - (v - yMin)/(yMax - yMin || 1) * (h - pad.t - pad.b);
+  return {X, Y};
+}
+
+function poly(pts, X, Y, color, width, dash){
+  return '<polyline fill="none" stroke="'+color+'" stroke-width="'+width+'"'+
+    (dash ? ' stroke-dasharray="'+dash+'"' : '')+' points="'+
+    pts.map(p => X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ')+'"/>';
+}
+
+function drawTransfer(g){
+  if(!g){ $('chart-transfer').innerHTML=''; return; }
+  const w=460,h=320,pad={l:52,r:16,t:14,b:42};
+  const xs=g.transfer.map(p=>p.VGS), ys=g.transfer.map(p=>p.ID);
+  const xMin=Math.min(...xs), xMax=Math.max(...xs);
+  const yMax=Math.max(...ys, ...g.bias_line.map(p=>p.ID).filter(v=>isFinite(v)&&v<1e4), 1)*1.15;
+  const {X,Y}=svgAxes(w,h,pad,'VGS (V)','ID (mA)',xMin,xMax,0,yMax);
+  let s='<svg viewBox="0 0 '+w+' '+h+'" style="width:100%;height:auto;font-family:Tahoma,Arial,sans-serif">';
+  s+='<rect width="'+w+'" height="'+h+'" fill="#fff"/>';
+  s+='<path d="M'+pad.l+' '+pad.t+'V'+(h-pad.b)+'H'+(w-pad.r)+'" stroke="#91a8b5" stroke-width="1.8" fill="none"/>';
+  s+=poly(g.transfer.map(p=>[p.VGS,p.ID]),X,Y,'#087d87',2.6);
+  s+=poly(g.bias_line.map(p=>[p.VGS,p.ID]),X,Y,'#bd7332',2.4,'7 4');
+  const q=g.q_transfer;
+  if(isFinite(q.VGS)&&isFinite(q.ID)){
+    const qx=X(q.VGS), qy=Y(q.ID);
+    s+='<path d="M'+qx+' '+qy+'V'+(h-pad.b)+'M'+pad.l+' '+qy+'H'+qx+'" stroke="#8095a2" stroke-dasharray="4 4" stroke-width="1.4"/>';
+    s+='<circle cx="'+qx+'" cy="'+qy+'" r="6" fill="#103658" stroke="#fff" stroke-width="2.5"/>';
+    s+='<text x="'+(qx+9)+'" y="'+(qy-8)+'" fill="#103658" font-size="12" font-weight="700">Q ('+q.VGS.toFixed(2)+' V, '+q.ID.toFixed(2)+' mA)</text>';
+  }
+  s+='<text x="'+(w-pad.r-4)+'" y="'+(h-8)+'" text-anchor="end" fill="#486275" font-size="12">VGS (V)</text>';
+  s+='<text x="'+(pad.l+6)+'" y="'+(pad.t+12)+'" fill="#486275" font-size="12">ID (mA)</text>';
+  s+='<text x="'+(pad.l-8)+'" y="'+(h-pad.b+4)+'" text-anchor="end" fill="#486275" font-size="11">0</text>';
+  s+='<text x="'+(pad.l-8)+'" y="'+(pad.t+4)+'" text-anchor="end" fill="#486275" font-size="11">'+yMax.toFixed(1)+'</text>';
+  s+='<text x="'+(pad.l)+'" y="'+(h-pad.b+16)+'" text-anchor="middle" fill="#486275" font-size="11">'+xMin.toFixed(1)+'</text>';
+  s+='<text x="'+(w-pad.r)+'" y="'+(h-pad.b+16)+'" text-anchor="middle" fill="#486275" font-size="11">'+xMax.toFixed(1)+'</text>';
+  s+='<text x="'+pad.l+'" y="'+(h+16)+'" fill="#486275" font-size="11">Teal = Transfer · Brown = Bias Line</text>';
+  s+='</svg>';
+  $('chart-transfer').innerHTML=s;
+}
+
+function drawLoad(g){
+  if(!g){ $('chart-load').innerHTML=''; return; }
+  const w=460,h=320,pad={l:52,r:16,t:14,b:42};
+  const yMax=Math.max(g.domain.id_max, g.q_load.ID, 1)*1.15;
+  const xMax=g.domain.vdd;
+  const {X,Y}=svgAxes(w,h,pad,'VDS (V)','ID (mA)',0,xMax,0,yMax);
+  let s='<svg viewBox="0 0 '+w+' '+h+'" style="width:100%;height:auto;font-family:Tahoma,Arial,sans-serif">';
+  s+='<rect width="'+w+'" height="'+h+'" fill="#fff"/>';
+  s+='<path d="M'+pad.l+' '+pad.t+'V'+(h-pad.b)+'H'+(w-pad.r)+'" stroke="#91a8b5" stroke-width="1.8" fill="none"/>';
+  s+=poly(g.load_line.map(p=>[p.VDS,p.ID]),X,Y,'#4a6c9f',2.6);
+  const q=g.q_load;
+  if(isFinite(q.VDS)&&isFinite(q.ID)){
+    const qx=X(q.VDS), qy=Y(q.ID);
+    s+='<path d="M'+qx+' '+qy+'V'+(h-pad.b)+'M'+pad.l+' '+qy+'H'+qx+'" stroke="#8095a2" stroke-dasharray="4 4" stroke-width="1.4"/>';
+    s+='<circle cx="'+qx+'" cy="'+qy+'" r="6" fill="#103658" stroke="#fff" stroke-width="2.5"/>';
+    s+='<text x="'+(qx+9)+'" y="'+(qy-8)+'" fill="#103658" font-size="12" font-weight="700">Q ('+q.VDS.toFixed(2)+' V, '+q.ID.toFixed(2)+' mA)</text>';
+  }
+  s+='<text x="'+(w-pad.r-4)+'" y="'+(h-8)+'" text-anchor="end" fill="#486275" font-size="12">VDS (V)</text>';
+  s+='<text x="'+(pad.l+6)+'" y="'+(pad.t+12)+'" fill="#486275" font-size="12">ID (mA)</text>';
+  s+='<text x="'+(pad.l-8)+'" y="'+(h-pad.b+4)+'" text-anchor="end" fill="#486275" font-size="11">0</text>';
+  s+='<text x="'+(pad.l-8)+'" y="'+(pad.t+4)+'" text-anchor="end" fill="#486275" font-size="11">'+yMax.toFixed(1)+'</text>';
+  s+='<text x="'+(pad.l)+'" y="'+(h-pad.b+16)+'" text-anchor="middle" fill="#486275" font-size="11">0</text>';
+  s+='<text x="'+(w-pad.r)+'" y="'+(h-pad.b+16)+'" text-anchor="middle" fill="#486275" font-size="11">'+xMax.toFixed(1)+'</text>';
+  s+='<text x="'+pad.l+'" y="'+(h+16)+'" fill="#486275" font-size="11">Blue = Drain Load Line: ID = (VDD − VDS)/(RD + RS)</text>';
+  s+='</svg>';
+  $('chart-load').innerHTML=s;
+}
+
+async function analyze(){
+  const body = {device:state.device, bias:state.bias, params:state.params};
+  try{
+    const res = await fetch('/api/analyze', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+    const d = await res.json();
+    const banner = $('banner');
+    banner.className = 'banner ' + (d.valid ? 'ok' : 'warn');
+    banner.textContent = d.valid
+      ? 'MODEL VALID · ' + DEVICES[d.device] + ' · ' + BIAS[d.bias] + ' · ' + d.status.toUpperCase()
+      : (d.status.toUpperCase() + ' · ' + (d.warning || 'ไม่สามารถยืนยัน Q-point'));
+    const rows = [
+      ['Device / Bias', DEVICES[d.device] + ' · ' + BIAS[d.bias]],
+      ['IDQ (mA)', fmt(d.IDQ_mA,'mA')],
+      ['VGSQ (V)', fmt(d.VGSQ_V,'V')],
+      ['VDSQ (V)', fmt(d.VDSQ_V,'V')],
+      ['VG (V)', fmt(d.VG_V,'V')],
+      ['VS (V)', fmt(d.VS_V,'V')],
+      ['VD (V)', fmt(d.VD_V,'V')],
+      ['Operating Status', d.status + (d.valid ? ' (รับรองตามแบบจำลอง)' : ' (ไม่รับรอง)')]
+    ];
+    $('result-table').innerHTML = rows.map(r => '<tr><th>'+r[0]+'</th><td>'+r[1]+'</td></tr>').join('');
+    $('equations').innerHTML = (d.equations||[]).map(e => '<div class="eq">'+e+'</div>').join('');
+    $('schematic').innerHTML = d.schematic || '';
+    drawTransfer(d.graph); drawLoad(d.graph);
+  }catch(err){
+    $('banner').className='banner warn';
+    $('banner').textContent='เชื่อมต่อเซิร์ฟเวอร์ไม่ได้: '+err;
+  }
+}
+
+$('case').addEventListener('change', e => loadCase(e.target.value));
+$('device').addEventListener('change', e => {
+  state.device = e.target.value;
+  if(!ALLOWED[state.device].includes(state.bias)) state.bias = ALLOWED[state.device][0];
+  $('case').value=''; renderControls(); analyze();
+});
+$('bias').addEventListener('change', e => {
+  state.bias = e.target.value; $('case').value='';
+  if(state.bias==='self' && !(state.params.RS>0)) state.params.RS=1;
+  renderControls(); analyze();
+});
+
+loadCase('EE02');
+</script>
+</body>
+</html>

@@ -1,37 +1,53 @@
-# JFET Analyzer (Lab 05)
+# FET Bias & Q-Point Analyzer (Lab 05 → Lab 06)
 
-โปรเจกต์ Python สำหรับวิเคราะห์ N-channel JFET (DC):
-- **Transfer Characteristic**: คำนวณและพล็อตกราฟ `ID vs VGS` ด้วยสมการ Shockley
-- **Self-Bias Q-point**: หาจุดทำงาน DC (`IDQ, VGSQ, VDSQ`) และตรวจเงื่อนไข saturation
+โปรเจกต์วิเคราะห์วงจรไบอัส DC ของ FET (N-channel):
+- **Lab 05 (CLI):** JFET Transfer Characteristic และ Self-Bias Q-point (`python main.py ...`)
+- **Lab 06 (Web UI):** ต่อยอดเป็นเว็บแอปวิเคราะห์ **JFET, d-MOSFET, e-MOSFET** ครบ 9 กรณี **EE01–EE09** (Fixed / Self / Voltage-Divider / Drain-to-Gate Feedback) พร้อม Schematic, Transfer × Bias Line, DC Drain Load Line และตรวจ Operating Region
 
-> งานเดี่ยว Lab 05 (ENG29 2121) — เริ่มโปรเจกต์ใหม่ ไม่ต่อจาก BJT Simulator
+> งานเดี่ยว ENG29 2121 — เริ่มโปรเจกต์ใหม่จาก Lab 5 (ไม่ต่อจาก BJT Simulator)
 
 ## Requirements
 - Python 3.10+ (ทดสอบด้วย Python 3.12)
-- `matplotlib` (สำหรับพล็อตกราฟ)
+- `matplotlib` (สำหรับ CLI plot ใน Lab 05)
+- `flask` (สำหรับ Web UI ใน Lab 06)
 
 ## Setup
 ```bash
 python --version
-python -m pip install matplotlib
+python -m pip install matplotlib flask
 ```
 
 ## Project structure
 ```text
 jfet-analyzer/
 ├── README.md
-├── main.py
+├── app.py               # Lab 06 Flask Web UI + /api/analyze
+├── main.py              # Lab 05 CLI
 ├── src/
 │   ├── __init__.py
-│   ├── jfet_model.py    # Shockley transfer model + curve generation
-│   └── self_bias.py     # Self-bias Q-point solver (bisection) + checks
+│   ├── jfet_model.py    # Shockley transfer model (Lab 05)
+│   ├── self_bias.py     # JFET self-bias solver (Lab 05)
+│   ├── fet_engine.py    # Lab 06: 3 FET families x 4 bias methods, EE01-EE09
+│   └── schematic.py     # Lab 06: DC bias schematic SVG generator
+├── templates/index.html # Web UI
+├── static/              # style.css
 ├── docs/
-│   ├── ideas.md         # Before AI + AI review
-│   ├── design.md        # Requirements, contract, architecture
-│   └── validation.md    # Manual reference + observed test cases
+│   ├── ideas.md         # Lab 05 Before AI + AI review
+│   ├── design.md        # Lab 05 requirements, contract, architecture
+│   ├── validation.md    # Lab 05 manual reference + observed test cases
+│   └── lab06_validation.md  # Lab 06 coverage, equations, graphs, sensitivity, limits
 └── outputs/
     └── transfer_curve.png
 ```
+
+## Lab 06 — Web UI (เปิดระบบ)
+```bash
+python app.py
+# เปิด http://127.0.0.1:5000
+```
+ในหน้าเว็บเลือก **Reference Case EE01–EE09** หรือเลือกชนิด FET/วงจรและปรับพารามิเตอร์ได้เลย ผล `IDQ, VGSQ, VDSQ, VG, VS, VD`, สถานะ/คำเตือน, สมการที่ใช้, Schematic, กราฟ Transfer × Bias Line และ DC Drain Load Line จะอัปเดตจาก Input ปัจจุบันทุกครั้ง
+
+Validation และผลรันครบ 9 กรณี: `docs/lab06_validation.md`
 
 ## Units convention
 ใช้หน่วยคงที่ทั้งระบบ: **mA, kΩ, V** (เพราะ `mA * kΩ = V`)  
